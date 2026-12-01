@@ -12,6 +12,8 @@ from typing import Any
 
 from transformers import PretrainedConfig
 
+from .polar import HeadNorm, validate_head_norms
+
 
 _LAYER_TYPES = {"full_attention", "sliding_attention"}
 _CONV_LAYER_TYPES = {"hybrid", "hybrid_sliding"}
@@ -92,6 +94,8 @@ class OptMoeConfig(PretrainedConfig):
         polar_weights: bool = False,
         output_logit_scale: float | None = None,
         output_logit_scale_trainable: bool = False,
+        output_input_norm: HeadNorm = "l2",
+        output_weight_norm: HeadNorm = "l2",
         **kwargs: Any,
     ):
         self.vocab_size = vocab_size
@@ -137,6 +141,9 @@ class OptMoeConfig(PretrainedConfig):
         )
         self.final_norm = final_norm
         self.polar_weights = polar_weights
+        validate_head_norms(output_input_norm, output_weight_norm, output_logit_scale)
+        self.output_input_norm = output_input_norm
+        self.output_weight_norm = output_weight_norm
         self.output_logit_scale = output_logit_scale
         self.output_logit_scale_trainable = output_logit_scale_trainable
         # with a conv: the conv layers are hybrid, the others may have none

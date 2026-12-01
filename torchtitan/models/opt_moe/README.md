@@ -86,6 +86,9 @@ output head with fixed scale 32.
 | Flavor | Normalized attention input and residual | Polar hidden weights | Output head |
 | --- | --- | --- | --- |
 | `s-1layer` | Yes | Yes | Cosine, scale 32 |
+| `s-1layer-head-input-rmsnorm` | Yes | Yes | RMSNorm input, L2 weight rows, scale 32 |
+| `s-1layer-head-weight-rmsnorm` | Yes | Yes | L2 input, RMSNorm weight rows, scale 32 |
+| `s-1layer-head-both-rmsnorm` | Yes | Yes | RMSNorm input and weight rows, scale 32 |
 | `s-1layer-logit-scale-256` | Yes | Yes | Cosine, scale 256 |
 | `s-1layer-broken-input` | No | Yes | Cosine, scale 32 |
 | `s-1layer-broken-hidden` | Yes | No | Cosine, scale 32 |
@@ -93,7 +96,13 @@ output head with fixed scale 32.
 | `s-1layer-broken-input-output` | No | Yes | RMSNorm and linear |
 | `s-1layer-broken-all` | No | No | RMSNorm and linear |
 
-Use `output_logit_scale_trainable=True` to learn the scale of a cosine head.
+For a scaled output head, set `output_input_norm` and `output_weight_norm`
+independently to `"l2"` (default) or `"rmsnorm"` in `build_model_config`.
+Both use the architecture's `norm_eps`. L2 divides by `max(L2 norm, norm_eps)`.
+Gain-free RMSNorm divides by `sqrt(mean(x**2) + norm_eps)`.
+The scale multiplies the normalized dot product directly. When epsilon is
+negligible, each RMS-normalized side multiplies the cosine logit by
+`sqrt(dim)`. Use `output_logit_scale_trainable=True` to learn the scale.
 Polar models support a single device or replicated data parallelism. The
 packed-token loader supplies document boundaries to FlexAttention. The
 attention head and RoPE dimensions default to 64.

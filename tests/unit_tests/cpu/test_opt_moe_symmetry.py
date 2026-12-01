@@ -41,6 +41,9 @@ def test_polar_gradcheck_at_repeated_singular_values():
     "flavor, input_invariant, hidden_invariant, output_scale",
     [
         ("s-1layer", True, True, 32.0),
+        ("s-1layer-head-input-rmsnorm", True, True, 32.0),
+        ("s-1layer-head-weight-rmsnorm", True, True, 32.0),
+        ("s-1layer-head-both-rmsnorm", True, True, 32.0),
         ("s-1layer-logit-scale-256", True, True, 256.0),
         ("s-1layer-broken-input", False, True, 32.0),
         ("s-1layer-broken-hidden", True, False, 32.0),
@@ -126,20 +129,35 @@ def test_polar_and_cosine_bfloat16_autocast_backward():
         )
 
 
-@pytest.mark.parametrize("trainable", [False, True])
-def test_hf_reload_preserves_logit_scale(tmp_path, trainable):
+@pytest.mark.parametrize(
+    "flavor, input_norm, weight_norm, trainable",
+    [
+        ("s-1layer", "l2", "l2", False),
+        ("s-1layer-head-input-rmsnorm", "rmsnorm", "l2", True),
+        ("s-1layer-head-weight-rmsnorm", "l2", "rmsnorm", False),
+        ("s-1layer-head-both-rmsnorm", "rmsnorm", "rmsnorm", True),
+    ],
+)
+def test_hf_reload_preserves_head(tmp_path, flavor, input_norm, weight_norm, trainable):
+    torch.manual_seed(42)
+    eps = 0.125
     cfg = build_model_config(
-        "s-1layer",
+        flavor,
         parallelism=ParallelismConfig(data_parallel_shard_degree=1),
         dim=16,
         head_dim=8,
         vocab_size=32,
         seq_len=12,
         output_logit_scale_trainable=trainable,
+        norm_eps=eps,
+        # Exercise export when the head is the only consumer of norm_eps.
+        attention_norm="none",
+        normalize_first_layer_residual=False,
     )
     hf = OptMoeForCausalLM(OptMoeConfig(**hf_config(cfg)))
-    if trainable:
-        with torch.no_grad():
+    with torch.no_grad():
+        hf.lm_head.weight[0].fill_(eps / cfg.dim)
+        if trainable:
             hf.lm_head.logit_scale.fill_(1.2345)
     hf.save_pretrained(tmp_path)
     loaded = OptMoeForCausalLM.from_pretrained(tmp_path, dtype=torch.bfloat16)
@@ -147,3 +165,20 @@ def test_hf_reload_preserves_logit_scale(tmp_path, trainable):
     assert scale.requires_grad == trainable
     assert scale.dtype == torch.float32
     torch.testing.assert_close(scale, hf.lm_head.logit_scale, rtol=0, atol=0)
+
+    head = cfg.lm_head.build()
+    head.load_state_dict(loaded.lm_head.state_dict())
+    x = torch.randn(5, 16)
+    x[0].fill_(eps / cfg.dim)
+    w = head.weight.detach()
+
+    def normalize(rows, norm):
+        if norm == "l2":
+            return rows / rows.norm(dim=-1, keepdim=True).clamp_min(eps)
+        return rows * (rows.square().mean(dim=-1, keepdim=True) + eps).rsqrt()
+
+    expected = F.linear(
+        normalize(x, input_norm) * scale.exp(), normalize(w, weight_norm)
+    )
+    torch.testing.assert_close(head(x), expected)
+    torch.testing.assert_close(loaded.lm_head.float()(x), expected)

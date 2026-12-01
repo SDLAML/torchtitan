@@ -92,6 +92,7 @@ from torchtitan.models.common.rope import CosSinRoPE, RoPE
 from .deepgemm_experts import DEEPGEMM_ALIGN, DeepGEMMGroupedLinear
 
 from .gated_swa_attention import GatedSWAttention
+from .hf.polar import HeadNorm, validate_head_norms
 from .model import layout_flags, OPTMoEModel, OPTMoEMTPBlock, OPTMoETransformerBlock
 from .moe import (
     GatherTokenDispatcher,
@@ -944,6 +945,8 @@ def _symmetry(
     final_norm: bool = True,
     output_logit_scale: float | None = None,
     output_logit_scale_trainable: bool = False,
+    output_input_norm: HeadNorm = "l2",
+    output_weight_norm: HeadNorm = "l2",
     **overrides: Any,
 ) -> OPTMoEModel.Config:
     """Build a dense model for studying input, hidden and output symmetries."""
@@ -1019,7 +1022,9 @@ def _symmetry(
         model.norm = Identity.Config(  # pyrefly: ignore[bad-assignment]
             sharding_config=norm.sharding_config
         )
-    if output_logit_scale is not None:
+    if output_logit_scale is None:
+        validate_head_norms(output_input_norm, output_weight_norm, output_logit_scale)
+    else:
         head = model.lm_head
         sharding = head.sharding_config
         assert sharding is not None
@@ -1028,6 +1033,9 @@ def _symmetry(
             out_features=head.out_features,
             initial_logit_scale=output_logit_scale,
             logit_scale_trainable=output_logit_scale_trainable,
+            input_norm=output_input_norm,
+            weight_norm=output_weight_norm,
+            norm_eps=norm.eps,
             param_init=head.param_init,
             preserve_dtype_params=("logit_scale",),
             sharding_config=dataclasses.replace(
@@ -1053,6 +1061,15 @@ _SYMMETRY_DEFAULTS: dict[str, Any] = dict(
 
 _SYMMETRY_SETTINGS = {
     "s-1layer": dict(_SYMMETRY_DEFAULTS),
+    "s-1layer-head-input-rmsnorm": dict(
+        _SYMMETRY_DEFAULTS, output_input_norm="rmsnorm", output_logit_scale=1.0
+    ),
+    "s-1layer-head-weight-rmsnorm": dict(
+        _SYMMETRY_DEFAULTS, output_weight_norm="rmsnorm", output_logit_scale=1.0
+    ),
+    "s-1layer-head-both-rmsnorm": dict(
+        _SYMMETRY_DEFAULTS, output_input_norm="rmsnorm", output_weight_norm="rmsnorm", output_logit_scale=1.0
+    ),
     "s-1layer-logit-scale-256": dict(_SYMMETRY_DEFAULTS, output_logit_scale=256.0),
     "s-1layer-broken-input": dict(
         _SYMMETRY_DEFAULTS, attention_norm="none", normalize_first_layer_residual=False

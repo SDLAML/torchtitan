@@ -644,6 +644,9 @@ class OptMoeModel(OptMoePreTrainedModel):
 class _CosineHead(nn.Linear):
     def __init__(self, config: OptMoeConfig):
         super().__init__(config.hidden_size, config.vocab_size, bias=False)
+        self.input_norm = config.output_input_norm
+        self.weight_norm = config.output_weight_norm
+        self.norm_eps = config.rms_norm_eps
         scale = torch.tensor([math.log(config.output_logit_scale)], dtype=torch.float32)
         if config.output_logit_scale_trainable:
             self.logit_scale = nn.Parameter(scale)
@@ -651,7 +654,14 @@ class _CosineHead(nn.Linear):
             self.register_buffer("logit_scale", scale)
 
     def forward(self, input):
-        return cosine_linear(input, self.weight, self.logit_scale)
+        return cosine_linear(
+            input,
+            self.weight,
+            self.logit_scale,
+            input_norm=self.input_norm,
+            weight_norm=self.weight_norm,
+            norm_eps=self.norm_eps,
+        )
 
 
 class OptMoeForCausalLM(OptMoePreTrainedModel, GenerationMixin):

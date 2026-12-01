@@ -15,7 +15,7 @@ from torch.nn import functional as F
 
 from torchtitan.models.common.activation import BinaryActivationFn
 from torchtitan.models.common.linear import Linear
-from .hf.polar import cosine_linear, square_polar
+from .hf.polar import cosine_linear, HeadNorm, square_polar, validate_head_norms
 
 # D = model width, H = heads, K = head width.
 # I and O are the logical input and output dimensions of a linear projection.
@@ -70,15 +70,21 @@ class PolarLinear(Linear):
 
 
 class CosineLinear(Linear):
-    """L2-normalized input and vocabulary rows with a positive logit scale."""
+    """Normalize hidden states and vocabulary rows independently, then scale logits."""
 
     @dataclass(kw_only=True, slots=True)
     class Config(Linear.Config):
         initial_logit_scale: float
         logit_scale_trainable: bool
+        input_norm: HeadNorm = "l2"
+        weight_norm: HeadNorm = "l2"
+        norm_eps: float = 1e-30
         inplace_wgrad_accum: bool = False
 
         def __post_init__(self):
+            validate_head_norms(
+                self.input_norm, self.weight_norm, self.initial_logit_scale
+            )
             if (
                 not math.isfinite(self.initial_logit_scale)
                 or self.initial_logit_scale <= 0
@@ -91,6 +97,9 @@ class CosineLinear(Linear):
 
     def __init__(self, config: Config):
         super().__init__(config)
+        self.input_norm = config.input_norm
+        self.weight_norm = config.weight_norm
+        self.norm_eps = config.norm_eps
         self.initial_log_scale = math.log(config.initial_logit_scale)
         # fully_shard wraps the decoder head even on one device and needs a dimension to shard.
         self.logit_scale = nn.Parameter(
@@ -106,7 +115,14 @@ class CosineLinear(Linear):
         nn.init.constant_(self.logit_scale, self.initial_log_scale)
 
     def _linear(self, input, weight, bias):
-        return cosine_linear(input, weight, self.logit_scale)
+        return cosine_linear(
+            input,
+            weight,
+            self.logit_scale,
+            input_norm=self.input_norm,
+            weight_norm=self.weight_norm,
+            norm_eps=self.norm_eps,
+        )
 
 
 class ReGLU(BinaryActivationFn):

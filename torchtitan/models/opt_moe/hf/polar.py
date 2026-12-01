@@ -6,6 +6,8 @@
 
 """Square polar and cosine projections shared by the native and HF models."""
 
+from typing import Literal
+
 import torch
 from torch.autograd.function import once_differentiable
 from torch.nn import functional as F
@@ -45,11 +47,42 @@ def square_polar(weight_DI: torch.Tensor) -> torch.Tensor:
     return _SquarePolar.apply(weight_DI)
 
 
-def cosine_linear(input_TD, weight_VD, logit_scale):
+HeadNorm = Literal["l2", "rmsnorm"]
+
+
+def validate_head_norms(
+    input_norm: HeadNorm, weight_norm: HeadNorm, logit_scale: float | None
+) -> None:
+    if input_norm not in ("l2", "rmsnorm") or weight_norm not in ("l2", "rmsnorm"):
+        raise ValueError(
+            f"Head norms must be 'l2' or 'rmsnorm', got input={input_norm!r}, "
+            f"weight={weight_norm!r}"
+        )
+    if logit_scale is None and (input_norm != "l2" or weight_norm != "l2"):
+        raise ValueError("RMSNorm in the output head requires output_logit_scale")
+
+
+def _normalize_rows(x, norm: HeadNorm, norm_eps: float):
+    if norm == "l2":
+        return F.normalize(x, dim=-1, eps=norm_eps)
+    if norm == "rmsnorm":
+        return F.rms_norm(x, (x.shape[-1],), eps=norm_eps)
+    raise ValueError(f"Unknown head norm {norm!r}")
+
+
+def cosine_linear(
+    input_TD,
+    weight_VD,
+    logit_scale,
+    *,
+    input_norm: HeadNorm = "l2",
+    weight_norm: HeadNorm = "l2",
+    norm_eps: float = 1e-30,
+):
     dtype = torch.float64 if weight_VD.dtype == torch.float64 else torch.float32
     with torch.autocast(device_type=input_TD.device.type, enabled=False):
-        rows_VD = F.normalize(weight_VD.to(dtype), dim=-1, eps=1e-30)
-        hidden_TD = F.normalize(input_TD.to(dtype), dim=-1, eps=1e-30)
+        rows_VD = _normalize_rows(weight_VD.to(dtype), weight_norm, norm_eps)
+        hidden_TD = _normalize_rows(input_TD.to(dtype), input_norm, norm_eps)
         # Scale the hidden state so backward never saves a second logits tensor.
         hidden_TD = hidden_TD * logit_scale.to(dtype).exp()
     return F.linear(hidden_TD.to(weight_VD.dtype), rows_VD.to(weight_VD.dtype))

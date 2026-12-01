@@ -136,7 +136,9 @@ def hf_config(model_config: Any) -> dict[str, Any]:
         norm = next(
             (cfg for _, cfg, _, _ in model_config.traverse(RMSNorm.Config)), None
         )
-    cosine = isinstance(model_config.lm_head, CosineLinear.Config)
+    head = model_config.lm_head
+    cosine = isinstance(head, CosineLinear.Config)
+    head_norm_eps = head.norm_eps if cosine else 1e-30
     convs = [l.attention.k_conv for l in layers]
     conv = next((c for c in convs if c is not None), None)
     return {
@@ -151,7 +153,7 @@ def hf_config(model_config: Any) -> dict[str, Any]:
         "num_hidden_layers": len(layers),
         "max_position_embeddings": model_config.max_context_length,
         "tie_word_embeddings": model_config.enable_weight_tying,
-        "rms_norm_eps": norm.eps if norm is not None else 1e-30,
+        "rms_norm_eps": norm.eps if norm is not None else head_norm_eps,
         "norm_has_weight": norm.elementwise_affine if norm is not None else False,
         "attention_norm_layers": [
             isinstance(l.attention_norm, RMSNorm.Config) for l in layers
@@ -160,12 +162,10 @@ def hf_config(model_config: Any) -> dict[str, Any]:
         "normalized_residual_layers": [l.normalized_attention_residual for l in layers],
         "final_norm": isinstance(model_config.norm, RMSNorm.Config),
         "polar_weights": isinstance(attn.wo, PolarLinear.Config),
-        "output_logit_scale": (
-            model_config.lm_head.initial_logit_scale if cosine else None
-        ),
-        "output_logit_scale_trainable": (
-            model_config.lm_head.logit_scale_trainable if cosine else False
-        ),
+        "output_logit_scale": head.initial_logit_scale if cosine else None,
+        "output_logit_scale_trainable": head.logit_scale_trainable if cosine else False,
+        "output_input_norm": head.input_norm if cosine else "l2",
+        "output_weight_norm": head.weight_norm if cosine else "l2",
         "num_attention_heads": attn.n_heads,
         "num_key_value_heads": attn.n_kv_heads,
         "head_dim": qkv.head_dim,
