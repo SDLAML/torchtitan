@@ -1061,20 +1061,20 @@ _SYMMETRY_DEFAULTS: dict[str, Any] = dict(
 
 _SYMMETRY_SETTINGS = {
     "s-1layer": dict(_SYMMETRY_DEFAULTS),
-    "s-1layer-head-input-rmsnorm": dict(
-        _SYMMETRY_DEFAULTS, output_input_norm="rmsnorm", output_logit_scale=1.0
-    ),
-    "s-1layer-head-weight-rmsnorm": dict(
-        _SYMMETRY_DEFAULTS, output_weight_norm="rmsnorm", output_logit_scale=1.0
-    ),
-    "s-1layer-head-both-rmsnorm": dict(
-        _SYMMETRY_DEFAULTS, output_input_norm="rmsnorm", output_weight_norm="rmsnorm", output_logit_scale=1.0
-    ),
     "s-1layer-logit-scale-256": dict(_SYMMETRY_DEFAULTS, output_logit_scale=256.0),
     "s-1layer-broken-input": dict(
         _SYMMETRY_DEFAULTS, attention_norm="none", normalize_first_layer_residual=False
     ),
     "s-1layer-broken-hidden": dict(_SYMMETRY_DEFAULTS, polar_weights=False),
+    "s-1layer-broken-hidden-head-input-rmsnorm": dict(
+        _SYMMETRY_DEFAULTS, polar_weights=False, output_input_norm="rmsnorm", output_logit_scale=1.0
+    ),
+    "s-1layer-broken-hidden-head-weight-rmsnorm": dict(
+        _SYMMETRY_DEFAULTS, polar_weights=False, output_weight_norm="rmsnorm", output_logit_scale=1.0
+    ),
+    "s-1layer-broken-hidden-head-both-rmsnorm": dict(
+        _SYMMETRY_DEFAULTS, polar_weights=False, output_input_norm="rmsnorm", output_weight_norm="rmsnorm", output_logit_scale=1.0
+    ),
     "s-1layer-broken-input-hidden": dict(
         _SYMMETRY_DEFAULTS,
         attention_norm="none",
