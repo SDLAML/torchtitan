@@ -1079,6 +1079,13 @@ _SYMMETRY_SETTINGS = {
         final_norm=True,
         polar_weights=False,
     ),
+    "s-1layer-broken-all-wo-final-norm": dict(
+        _SYMMETRY_DEFAULTS,
+        attention_norm="none",
+        normalize_first_layer_residual=False,
+        output_logit_scale=None,
+        polar_weights=False,
+    ),
 }
 
 
