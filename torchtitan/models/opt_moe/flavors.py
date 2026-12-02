@@ -1088,6 +1088,11 @@ _SYMMETRY_SETTINGS = {
         output_logit_scale=None,
         final_norm=True,
     ),
+    "s-1layer-broken-output": dict(
+        _SYMMETRY_DEFAULTS,
+        output_logit_scale=None,
+        final_norm=True,
+    ),
     "s-1layer-broken-all": dict(
         _SYMMETRY_DEFAULTS,
         attention_norm="none",
