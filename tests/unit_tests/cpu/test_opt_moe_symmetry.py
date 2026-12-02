@@ -41,9 +41,11 @@ def test_polar_gradcheck_at_repeated_singular_values():
     "flavor, input_invariant, hidden_invariant, output_scale",
     [
         ("s-1layer", True, True, 32.0),
-        ("s-1layer-head-input-rmsnorm", True, True, 32.0),
-        ("s-1layer-head-weight-rmsnorm", True, True, 32.0),
-        ("s-1layer-head-both-rmsnorm", True, True, 32.0),
+        ("s-1layer-broken-hidden-head-input-rmsnorm", True, False, 1.0),
+        ("s-1layer-broken-hidden-head-weight-rmsnorm", True, False, 1.0),
+        ("s-1layer-broken-hidden-head-both-rmsnorm", True, False, 1.0),
+        ("s-1layer-v2", True, True, 1.0),
+        ("s-1layer-broken-input-output-v2", False, True, None),
         ("s-1layer-logit-scale-256", True, True, 256.0),
         ("s-1layer-broken-input", False, True, 32.0),
         ("s-1layer-broken-hidden", True, False, 32.0),
@@ -133,9 +135,10 @@ def test_polar_and_cosine_bfloat16_autocast_backward():
     "flavor, input_norm, weight_norm, trainable",
     [
         ("s-1layer", "l2", "l2", False),
-        ("s-1layer-head-input-rmsnorm", "rmsnorm", "l2", True),
-        ("s-1layer-head-weight-rmsnorm", "l2", "rmsnorm", False),
-        ("s-1layer-head-both-rmsnorm", "rmsnorm", "rmsnorm", True),
+        ("s-1layer-broken-hidden-head-input-rmsnorm", "rmsnorm", "l2", True),
+        ("s-1layer-broken-hidden-head-weight-rmsnorm", "l2", "rmsnorm", False),
+        ("s-1layer-broken-hidden-head-both-rmsnorm", "rmsnorm", "rmsnorm", True),
+        ("s-1layer-v2", "rmsnorm", "rmsnorm", False),
     ],
 )
 def test_hf_reload_preserves_head(tmp_path, flavor, input_norm, weight_norm, trainable):

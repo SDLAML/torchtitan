@@ -1105,12 +1105,26 @@ _SYMMETRY_SETTINGS = {
     ),
 }
 
+_SYMMETRY_V2_SETTINGS = {
+    f"{name}-v2": settings
+    | (
+        dict(output_logit_scale=None, final_norm=False)
+        if settings["output_logit_scale"] is None
+        else dict(
+            output_input_norm="rmsnorm",
+            output_weight_norm="rmsnorm",
+            output_logit_scale=1.0,
+        )
+    )
+    for name, settings in _SYMMETRY_SETTINGS.items()
+}
+
 
 # Each entry: the flavor's function and its default training context length.
 MODEL_FLAVORS: dict[str, tuple[Callable[..., OPTMoEModel.Config], int]] = {
     **{
         name: (functools.partial(_symmetry, **settings), 4096)
-        for name, settings in _SYMMETRY_SETTINGS.items()
+        for name, settings in (_SYMMETRY_SETTINGS | _SYMMETRY_V2_SETTINGS).items()
     },
     "mis-8b": (_mis_8b, 4096),
     "mis-8b-proxy": (_mis_8b_proxy, 4096),

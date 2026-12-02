@@ -86,15 +86,22 @@ output head with fixed scale 32.
 | Flavor | Normalized attention input and residual | Polar hidden weights | Output head |
 | --- | --- | --- | --- |
 | `s-1layer` | Yes | Yes | Cosine, scale 32 |
-| `s-1layer-head-input-rmsnorm` | Yes | Yes | RMSNorm input, L2 weight rows, scale 32 |
-| `s-1layer-head-weight-rmsnorm` | Yes | Yes | L2 input, RMSNorm weight rows, scale 32 |
-| `s-1layer-head-both-rmsnorm` | Yes | Yes | RMSNorm input and weight rows, scale 32 |
 | `s-1layer-logit-scale-256` | Yes | Yes | Cosine, scale 256 |
 | `s-1layer-broken-input` | No | Yes | Cosine, scale 32 |
 | `s-1layer-broken-hidden` | Yes | No | Cosine, scale 32 |
+| `s-1layer-broken-hidden-head-input-rmsnorm` | Yes | No | RMSNorm input, L2 weight rows, scale 1 |
+| `s-1layer-broken-hidden-head-weight-rmsnorm` | Yes | No | L2 input, RMSNorm weight rows, scale 1 |
+| `s-1layer-broken-hidden-head-both-rmsnorm` | Yes | No | RMSNorm input and weight rows, scale 1 |
 | `s-1layer-broken-input-hidden` | No | No | Cosine, scale 32 |
 | `s-1layer-broken-input-output` | No | Yes | RMSNorm and linear |
 | `s-1layer-broken-all` | No | No | RMSNorm and linear |
+| `s-1layer-broken-all-wo-final-norm` | No | No | Linear |
+
+Append `-v2` to any flavor in the table to use the same input and hidden
+settings with the v2 output head. For example, `s-1layer-v2` applies
+gain-free RMSNorm to the head input and each weight row with a fixed logit
+scale of 1. Flavors with broken output symmetry, such as
+`s-1layer-broken-all-v2`, use a plain linear head without a final norm.
 
 For a scaled output head, set `output_input_norm` and `output_weight_norm`
 independently to `"l2"` (default) or `"rmsnorm"` in `build_model_config`.
